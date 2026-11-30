@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>DocVault — Personal & Office Document Keeper</title>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            alabaster: '#FAF9F6',
+            ink: '#111827',
+            muted: '#6B7280',
+            accent: '#0F766E',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Identity Services for optional Google Drive sync -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    html.dark {
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FAF9F6;
+      color: #111827;
+      overflow-x: hidden;
+    }
+    html.dark body {
+      background-color: #0E1116;
+      color: #F3F4F6;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .safe-bottom {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-teal-700 selection:text-white">
+
+  <!-- Toast Banner -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-[92vw] w-fit px-4 py-2.5 rounded-full bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs sm:text-sm font-medium shadow-lg items-center gap-2">
+    <span id="toastText"></span>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-[#FAF9F6]/90 dark:bg-[#0E1116]/90 backdrop-blur-md border-b border-gray-200/80 dark:border-gray-800">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight truncate">DocVault</h1>
+          <p id="driveStatusLine" class="text-[11px] text-gray-500 dark:text-gray-400 truncate">Local vault ready</p>
+        </div>
+      </div>
+
+      <!-- Actions: Add (desktop), Drive Sync, Dark Mode Toggle -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button
+          type="button"
+          onclick="openAddModal()"
+          class="hidden sm:inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium transition-colors cursor-pointer"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>Add Document</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="openDriveModal()"
+          aria-label="Google Drive Sync"
+          class="h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <span id="driveDot" class="w-2 h-2 rounded-full bg-gray-400"></span>
+          <span>Drive</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="toggleTheme()"
+          aria-label="Toggle dark mode"
+          title="Toggle dark mode"
+          class="w-10 h-10 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 flex items-center justify-center text-gray-700 dark:text-gray-200 transition-colors cursor-pointer"
+        >
+          <svg id="iconMoon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <svg id="iconSun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-28 sm:pb-12">
+
+    <!-- Compact Summary Line -->
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-4 tabular-nums">
+      <div class="flex items-center gap-3">
+        <span><strong id="countAll" class="text-gray-900 dark:text-gray-100 font-semibold">0</strong> documents</span>
+        <span>·</span>
+        <button type="button" onclick="setStatusFilter('expiring')" class="hover:underline text-amber-700 dark:text-amber-400 font-medium cursor-pointer">
+          <span id="countExpiring">0</span> expiring soon
+        </button>
+        <span>·</span>
+        <button type="button" onclick="setStatusFilter('expired')" class="hover:underline text-red-700 dark:text-red-400 font-medium cursor-pointer">
+          <span id="countExpired">0</span> expired
+        </button>
+      </div>
+
+      <button
+        id="clearSamplesBtn"
+        type="button"
+        onclick="clearSampleItems()"
+        class="hidden text-xs text-teal-700 dark:text-teal-400 hover:underline font-medium cursor-pointer"
+      >
+        Remove sample items
+      </button>
+    </div>
+
+    <!-- Top-Level Personal Use / Office Use Switcher -->
+    <div class="mb-3">
+      <div class="grid grid-cols-3 p-1 rounded-xl bg-gray-100/90 dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 w-full sm:w-fit">
+        <button type="button" data-usage="all" onclick="setUsageFilter('all')" class="usage-btn h-9 px-4 rounded-lg text-xs font-semibold bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-2xs cursor-pointer">All</button>
+        <button type="button" data-usage="personal" onclick="setUsageFilter('personal')" class="usage-btn h-9 px-4 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-400 cursor-pointer">Personal Use</button>
+        <button type="button" data-usage="office" onclick="setUsageFilter('office')" class="usage-btn h-9 px-4 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-400 cursor-pointer">Office Use</button>
+      </div>
+    </div>
+
+    <!-- Search & Expiry Status Filter -->
+    <div class="flex flex-col sm:flex-row gap-2.5 mb-3">
+      <div class="relative flex-1">
+        <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          id="searchInput"
+          type="search"
+          oninput="renderList()"
+          placeholder="Search documents, IDs, categories, or notes..."
+          class="w-full h-11 pl-10 pr-4 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-sm focus:outline-none focus:border-teal-700 dark:focus:border-teal-500"
+        />
+      </div>
+
+      <div class="grid grid-cols-3 sm:flex p-1 rounded-xl bg-gray-100/90 dark:bg-gray-900 border border-gray-200/70 dark:border-gray-800 shrink-0">
+        <button type="button" data-status="all" onclick="setStatusFilter('all')" class="status-btn h-9 px-3 rounded-lg text-xs font-medium bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-2xs cursor-pointer">All</button>
+        <button type="button" data-status="expiring" onclick="setStatusFilter('expiring')" class="status-btn h-9 px-3 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-400 cursor-pointer">Expiring</button>
+        <button type="button" data-status="expired" onclick="setStatusFilter('expired')" class="status-btn h-9 px-3 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-400 cursor-pointer">Expired</button>
+      </div>
+    </div>
+
+    <!-- Horizontal Category Pills -->
+    <div id="categoryPills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-4">
+      <!-- Populated dynamically by JS -->
+    </div>
+
+    <!-- Numbered Square Document Grid (1, 2, 3, 4...) -->
+    <div id="docList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 sm:gap-4">
+      <!-- Populated dynamically by JS -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-14 px-4 bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800 rounded-2xl">
+      <p class="text-sm font-medium text-gray-800 dark:text-gray-200">No matching documents</p>
+      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Try switching Personal/Office filters or add a new document.</p>
+      <button
+        type="button"
+        onclick="openAddModal()"
+        class="mt-4 inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-medium cursor-pointer"
+      >
+        + Add Document
+      </button>
+    </div>
+  </main>
+
+  <!-- Mobile Bottom Action Bar -->
+  <div class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FAF9F6]/95 dark:bg-[#0E1116]/95 backdrop-blur-md border-t border-gray-200 dark:border-gray-800 px-4 pt-2.5 safe-bottom">
+    <button
+      type="button"
+      onclick="openAddModal()"
+      class="w-full h-12 rounded-xl bg-teal-700 active:bg-teal-800 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+    >
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      <span>Add Document</span>
+    </button>
+  </div>
+
+  <!-- Add / Edit Document Modal -->
+  <div id="addModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/40 backdrop-blur-[2px] p-0 sm:p-4">
+    <div class="bg-white dark:bg-gray-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-gray-200 dark:border-gray-800 shadow-xl max-h-[92vh] overflow-y-auto">
+      <div class="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between sticky top-0 bg-white dark:bg-gray-900 z-10">
+        <h2 id="addModalTitle" class="text-base font-semibold">Add Document</h2>
+        <button type="button" onclick="closeAddModal()" class="w-9 h-9 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center justify-center text-gray-500 cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="docForm" onsubmit="saveDocument(event)" class="p-5 space-y-4">
+        <input type="hidden" id="editId" />
+
+        <!-- Document Photo / Scan / File Picker -->
+        <div id="filePickerBox">
+          <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5">Document Photo / File (optional)</label>
+          <label
+            for="fileInput"
+            class="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 bg-[#FAF9F6] dark:bg-gray-950 hover:border-teal-700 cursor-pointer"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <div id="pickerThumb" class="w-12 h-12 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex items-center justify-center text-teal-700 shrink-0 overflow-hidden">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                  <polyline points="21 15 16 10 5 21"></polyline>
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <p id="fileLabel" class="text-xs sm:text-sm font-medium text-gray-800 dark:text-gray-200 truncate">Choose photo, scan, PDF, or file</p>
+                <p id="fileMeta" class="text-[11px] text-gray-500">Displayed in the square card on home</p>
+              </div>
+            </div>
+            <span class="text-xs font-medium text-teal-700 dark:text-teal-400 shrink-0">Browse</span>
+            <input id="fileInput" type="file" accept="image/*,application/pdf,.txt,.doc,.docx" onchange="onFileChange(event)" class="hidden" />
+          </label>
+        </div>
+
+        <!-- Title -->
+        <div>
+          <label for="docTitle" class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5">Document Title *</label>
+          <input
+            id="docTitle"
+            type="text"
+            required
+            placeholder="e.g., Passport, Iqama, Commercial Registration, Invoice"
+            class="w-full h-11 px-3.5 rounded-xl bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 text-sm focus:outline-none focus:border-teal-700"
+          />
+        </div>
+
+        <!-- Usage Type: Personal Use / Office Use -->
+        <div>
+          <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5">Usage Type</label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              id="formUsagePersonal"
+              onclick="setFormUsage('personal')"
+              class="h-11 rounded-xl border text-xs sm:text-sm font-semibold transition-colors cursor-pointer bg-teal-700 text-white border-teal-700"
+            >
+              Personal Use
+            </button>
+            <button
+              type="button"
+              id="formUsageOffice"
+              onclick="setFormUsage('office')"
+              class="h-11 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-800"
+            >
+              Office Use
+            </button>
+          </div>
+          <input type="hidden" id="docUsage" value="personal" />
+        </div>
+
+        <!-- Dynamic Category Dropdown + Custom Category Option -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="docCategory" id="docCategoryLabel" class="text-xs font-medium text-gray-700 dark:text-gray-300">Personal Use Category</label>
+            <button
+              type="button"
+              onclick="toggleCustomCategoryInput()"
+              class="text-[11px] font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+            >
+              + Custom category
+            </button>
+          </div>
+
+          <select
+            id="docCategory"
+            class="w-full h-11 px-3 rounded-xl bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 text-sm focus:outline-none focus:border-teal-700"
+          ></select>
+
+          <!-- Inline Custom Category Creator -->
+          <div id="customCategoryBox" class="hidden mt-2 flex gap-2">
+            <input
+              id="customCategoryInput"
+              type="text"
+              placeholder="New category name..."
+              class="flex-1 h-10 px-3 rounded-xl bg-[#FAF9F6] dark:bg-gray-950 border border-gray-200 dark:border-gray-800 text-xs sm:text-sm focus:outline-none focus:border-teal-700"
+            />
+            <button
+              type="button"
+              onclick="saveCustomCategory()"
+              class="h-10 px-3.5 rounded-xl bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-medium cursor-pointer shrink-0"
+            >
+              Add
+            </button>
+          </div>
+        </div>
+
+        <!-- Expiry Date + Quick Presets -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="docExpiry" class="text-xs font-medium text-gray-700 dark:text-gray-300">Expiry Date (optional)</label>
+            <div class="flex items-center gap-1">
+          <button type="button" onclick="applyFormExpiryPreset('none')" class="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 cursor-pointer">None</button>
+          <button type="button" onclick="applyFormExpiryPreset(30)" class="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 cursor-pointer">+30d</button>
+          <button type="button" onclick="applyFormExpiryPreset(90)" class="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 cursor-pointer">+90d</button>
+          <button type="button" onclick="applyFormExpiryPreset(180)" class="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 cursor-pointer">+6m</button>
+          <button type="button" onclick="applyFormExpiryPreset(365)" class="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 cursor-pointer">+1y</button>
+        </div>
+          </div>
+          <input
+            id="docExpiry"
+            type="date"
+            class="w-full h-11 px-3 rounded-xl bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 text-sm focus:outline-none focus:border-teal-700"
+          />
+        </div>
+
+        <!-- Notes -->
+        <div>
+          <label for="docNotes" class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5">Notes / Document Details</label>
+          <textarea
+            id="docNotes"
+            rows="3"
+            placeholder="Reference numbers, renewal notes, or quick details..."
+            class="w-full p-3.5 rounded-xl bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 text-sm focus:outline-none focus:border-teal-700"
+          ></textarea>
+        </div>
+
+        <div class="pt-1 flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            onclick="closeAddModal()"
+            class="h-11 px-4 rounded-xl border border-gray-200 dark:border-gray-800 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="h-11 px-5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium cursor-pointer"
+          >
+            Save Document
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Preview Modal -->
+  <div id="previewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-[2px] p-3 sm:p-6">
+    <div class="bg-white dark:bg-gray-900 w-full max-w-3xl rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="previewTitle" class="text-sm sm:text-base font-semibold truncate"></h3>
+          <p id="previewSubtitle" class="text-xs text-gray-500 dark:text-gray-400 truncate"></p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onclick="downloadPreviewItem()"
+            class="h-9 px-3 rounded-lg border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium cursor-pointer"
+          >
+            Download
+          </button>
+          <button
+            type="button"
+            onclick="closePreviewModal()"
+            class="w-9 h-9 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center justify-center text-gray-500 cursor-pointer"
+          >
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="previewContent" class="p-4 sm:p-6 overflow-auto bg-[#FAF9F6] dark:bg-gray-950 flex-1 flex items-center justify-center"></div>
+
+      <div id="previewNotesBox" class="hidden px-5 py-3 border-t border-gray-100 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-900"></div>
+    </div>
+  </div>
+
+  <!-- Google Drive Sync Modal -->
+  <div id="driveModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-[2px] p-4">
+    <div class="bg-white dark:bg-gray-900 w-full max-w-md rounded-2xl border border-gray-200 dark:border-gray-800 shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+        <h2 class="text-base font-semibold">Google Drive Sync</h2>
+        <button type="button" onclick="closeDriveModal()" class="w-9 h-9 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center justify-center text-gray-500 cursor-pointer">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="p-3.5 rounded-xl bg-[#FAF9F6] dark:bg-gray-950 border border-gray-200/80 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+          Documents are stored locally in IndexedDB so the app works immediately offline. Enter a Google OAuth Web Client ID (with your <code class="text-gray-800 dark:text-gray-200">https://</code> origin authorized in Google Cloud Console) to sync with a <strong>DocVault</strong> folder in Google Drive.
+        </div>
+
+        <div>
+          <label for="clientIdInput" class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5">Google OAuth Client ID</label>
+          <input
+            id="clientIdInput"
+            type="text"
+            placeholder="xxxx.apps.googleusercontent.com"
+            class="w-full h-11 px-3.5 rounded-xl bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 text-xs font-mono focus:outline-none focus:border-teal-700"
+          />
+        </div>
+
+        <div id="driveActionRow" class="flex flex-wrap gap-2 pt-1">
+          <button
+            id="connectBtn"
+            type="button"
+            onclick="connectGoogleDrive()"
+            class="flex-1 h-11 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-medium cursor-pointer"
+          >
+            Connect Drive
+          </button>
+          <button
+            id="syncNowBtn"
+            type="button"
+            onclick="syncDrive()"
+            class="hidden h-11 px-4 rounded-xl border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs sm:text-sm font-medium cursor-pointer"
+          >
+            Sync Now
+          </button>
+          <button
+            id="disconnectBtn"
+            type="button"
+            onclick="disconnectGoogleDrive()"
+            class="hidden h-11 px-3.5 rounded-xl border border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 text-xs font-medium cursor-pointer"
+          >
+            Disconnect
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Delete Modal -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-[2px] p-4">
+    <div class="bg-white dark:bg-gray-900 w-full max-w-sm rounded-2xl border border-gray-200 dark:border-gray-800 p-5 shadow-xl">
+      <h3 class="text-base font-semibold">Delete document?</h3>
+      <p id="deleteLabel" class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1.5"></p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" onclick="closeDeleteModal()" class="h-10 px-4 rounded-xl border border-gray-200 dark:border-gray-800 text-xs sm:text-sm font-medium cursor-pointer">Cancel</button>
+        <button type="button" onclick="confirmDelete()" class="h-10 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-medium cursor-pointer">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PERSONAL_CATEGORIES = [
+      'Iqama (Resident ID / ഇക്കാമ)',
+      'Passport (Passport / പാസ്പോർട്ട്)',
+      'Driving License (Driving License / ഡ്രൈവിംഗ് ലൈസൻസ്)',
+      'Emirates ID / UAE Docs (UAE / Emirates ID / എമിറേറ്റ്സ് ഐഡി & യുഎഇ)',
+      'Family & Dependent IDs (Family / Dependent IDs / കുടുംബ രേഖകൾ)',
+      'Health Insurance (Medical / Health Insurance / ആരോഗ്യ ഇൻഷുറൻസ്)',
+      'Vehicle Registration (Istimara / Vehicle Reg. / വാഹന രജിസ്ട്രേഷൻ)',
+      'Visas & Travel (Visas & Travel / വിസ & യാത്രാ രേഖകൾ)',
+      'Bank & Financial (Bank & Financial / ബാങ്ക് & സാമ്പത്തിക രേഖകൾ)',
+      'Education & Certificates (Certificates / വിദ്യാഭ്യാസ സർട്ടിഫിക്കറ്റുകൾ)',
+      'Other'
+    ];
+
+    const OFFICE_CATEGORIES = [
+      'CR (Commercial Registration - CR / സ Commercial Registration)',
+      'GOSI (GOSI Certificate & Subscription / ഗൊസി സർട്ടിഫിക്കറ്റ് - GOSI)',
+      'VAT (VAT Registration Certificate / വാറ്റ് സർട്ടിഫിക്കറ്റ് - VAT)',
+      'Tourism License (Ministry of Tourism License / ടൂറിസം ലൈസൻസ്)',
+      'Municipality / Balady License (Balady / മുനിസിപ്പാലിറ്റി ലൈസൻസ്)',
+      'ZATCA / E-Invoicing (ZATCA / സകാത്ത് & ഇ-ഇൻവോയ്സിംഗ്)',
+      'Chamber of Commerce (Chamber Certificate / ചേംബർ ഓഫ് കൊമേഴ്സ്)',
+      'MHRSD / Qiwa & Muqeem (Labor / Qiwa / മുഖീം & ലേബർ)',
+      'Heavy Equipment & Fleet Permits (Forklift / Crane / വാഹന & ഉപകരണ പെർമിറ്റുകൾ)',
+      'Import / Export & Customs (Import/Export / ഇറക്കുമതി & കയറ്റുമതി)',
+      'Insurance & Contracts (Corporate Insurance & Contracts / ഇൻഷുറൻസ് & കരാറുകൾ)',
+      'Other'
+    ];
+
+    const KEYS = {
+      THEME: 'docvault_theme_v4',
+      CLIENT_ID: 'docvault_client_id_v4',
+      FOLDER_ID: 'docvault_folder_id_v4',
+      SAMPLES_DISMISSED: 'docvault_samples_dismissed_v4',
+      CUSTOM_PERSONAL_CATS: 'docvault_custom_personal_cats_v4',
+      CUSTOM_OFFICE_CATS: 'docvault_custom_office_cats_v4'
+    };
+
+    const DB_NAME = 'DocVaultKSASquareDB';
+    const STORE = 'items';
+
+    let state = {
+      items: [],
+      usage: 'all',
+      category: 'All',
+      status: 'all',
+      selectedFile: null,
+      previewItem: null,
+      deleteTargetId: null,
+      accessToken: null,
+      folderId: localStorage.getItem(KEYS.FOLDER_ID) || null,
+      customPersonalCats: JSON.parse(localStorage.getItem(KEYS.CUSTOM_PERSONAL_CATS) || '[]'),
+      customOfficeCats: JSON.parse(localStorage.getItem(KEYS.CUSTOM_OFFICE_CATS) || '[]')
+    };
+
+    // --- Category Helpers ---
+    function getCategoriesForUsage(usage) {
+      if (usage === 'office') {
+        const base = OFFICE_CATEGORIES.filter(c => c !== 'Other');
+        return [...base, ...state.customOfficeCats, 'Other'];
+      }
+      const base = PERSONAL_CATEGORIES.filter(c => c !== 'Other');
+      return [...base, ...state.customPersonalCats, 'Other'];
+    }
+
+    function getVisibleCategories() {
+      if (state.usage === 'personal') {
+        return ['All', ...getCategoriesForUsage('personal')];
+      }
+      if (state.usage === 'office') {
+        return ['All', ...getCategoriesForUsage('office')];
+      }
+      const merged = [...new Set([...getCategoriesForUsage('personal'), ...getCategoriesForUsage('office')])];
+      return ['All', ...merged];
+    }
+
+    // --- IndexedDB Storage ---
+    function openDb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE)) {
+            db.createObjectStore(STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function getAllItems() {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readonly');
+        const req = tx.objectStore(STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function putItem(item) {
+      const db = await openDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+    // --- Sample Documents with Distinct KSA & Personal Document Previews ---
+    async function seedSamples() {
+      const offsetDays = (n) => {
+        const d = new Date();
+        d.setDate(d.getDate() + n);
+        return d.toISOString().split('T')[0];
+      };
+
+      const makeDocumentPhotoDataUrl = (docType, subtitle, bgHex, accentHex, badgeNum) => {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+          <rect width="600" height="600" fill="${bgHex}"/>
+          <rect x="54" y="44" width="492" height="512" rx="28" fill="#ffffff" stroke="#e5e7eb" stroke-width="3"/>
+          <rect x="54" y="44" width="492" height="88" rx="28" fill="${accentHex}"/>
+          <rect x="54" y="104" width="492" height="28" fill="${accentHex}"/>
+          <circle cx="106" cy="88" r="20" fill="#ffffff" fill-opacity="0.22"/>
+          <text x="140" y="96" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#ffffff">DOC #${badgeNum} · ${esc(docType)}</text>
+          <rect x="92" y="164" width="152" height="196" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+          <circle cx="168" cy="232" r="34" fill="${accentHex}" fill-opacity="0.16"/>
+          <circle cx="168" cy="222" r="13" fill="${accentHex}"/>
+          <path d="M144 256c4-14 14-20 24-20s20 6 24 20" fill="${accentHex}"/>
+          <rect x="116" y="296" width="104" height="10" rx="5" fill="#94a3b8"/>
+          <rect x="130" y="318" width="76" height="10" rx="5" fill="#cbd5e1"/>
+          <rect x="270" y="168" width="234" height="15" rx="7" fill="#111827"/>
+          <rect x="270" y="198" width="182" height="11" rx="5" fill="#6b7280"/>
+          <rect x="270" y="232" width="234" height="10" rx="5" fill="#e5e7eb"/>
+          <rect x="270" y="256" width="208" height="10" rx="5" fill="#e5e7eb"/>
+          <rect x="270" y="280" width="170" height="10" rx="5" fill="#e5e7eb"/>
+          <rect x="270" y="314" width="136" height="32" rx="8" fill="${accentHex}" fill-opacity="0.12"/>
+          <rect x="92" y="396" width="412" height="116" rx="18" fill="#f9fafb" stroke="#e5e7eb" stroke-width="2"/>
+          <text x="118" y="440" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#111827">${esc(docType)}</text>
+          <text x="118" y="476" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="500" fill="#6b7280">${esc(subtitle)}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      };
+
+      const samples = [
+        {
+          id: 'sample-1',
+          title: 'CR Certificate (Commercial Registration)',
+          usage: 'office',
+          category: 'CR (Commercial Registration - CR / സ Commercial Registration)',
+          expiryDate: offsetDays(140),
+          notes: 'KSA Commercial Registration certificate & main activities.',
+          fileName: 'ksa-cr-certificate.svg',
+          mimeType: 'image/svg+xml',
+          dataUrl: makeDocumentPhotoDataUrl('CR CERTIFICATE', 'KSA Commercial Registration', '#eff6ff', '#1d4ed8', '1'),
+          updatedAt: new Date(Date.now() - 86400000 * 8).toISOString(),
+          isSample: true
+        },
+        {
+          id: 'sample-2',
+          title: 'GOSI Subscription & Clearance',
+          usage: 'office',
+          category: 'GOSI (GOSI Certificate & Subscription / ഗൊസി സർട്ടിഫിക്കറ്റ് - GOSI)',
+          expiryDate: offsetDays(22),
+          notes: 'GOSI active registration & monthly compliance certificate.',
+          fileName: 'gosi-certificate.svg',
+          mimeType: 'image/svg+xml',
+          dataUrl: makeDocumentPhotoDataUrl('GOSI CERTIFICATE', 'Social Insurance Compliance', '#f0fdf4', '#15803d', '2'),
+          updatedAt: new Date(Date.now() - 86400000 * 7).toISOString(),
+          isSample: true
+        },
+        {
+          id: 'sample-3',
+          title: 'VAT Registration Certificate',
+          usage: 'office',
+          category: 'VAT (VAT Registration Certificate / വാറ്റ് സർട്ടിഫിക്കറ്റ് - VAT)',
+          expiryDate: offsetDays(210),
+          notes: 'ZATCA VAT registration certificate & TIN details.',
+          fileName: 'vat-certificate.svg',
+          mimeType: 'image/svg+xml',
+          dataUrl: makeDocumentPhotoDataUrl('VAT CERTIFICATE', 'ZATCA Tax Registration', '#f5f3ff', '#6d28d9', '3'),
+          updatedAt: new Date(Date.now() - 86400000 * 6).toISOString(),
+          isSample: true
+        },
+        {
+          id: 'sample-4',
+          title: 'Ministry of Tourism License',
+          usage: 'office',
+          category: 'Tourism License (Ministry of Tourism License / ടൂറിസം ലൈസൻസ്)',
+          expiryDate: offsetDays(16),
+          notes: 'Tourism licensing & hospitality permit record.',
+          fileName: 'tourism-license.svg',
+          mimeType: 'image/svg+xml',
+          dataUrl: makeDocumentPhotoDataUrl('TOURISM LICENSE', 'Ministry of Tourism Permit', '#fffbeb', '#b45309', '4'),
+          updatedAt: new Date(Date.now() - 86400000 * 5).toISOString(),
+          isSample: true
+        },
+        {
+          id: 'sample-5',
+          title: 'Iqama (Resident ID / ഇക്കാമ)',
+          usage: 'personal',
+          category: 'Iqama (Resident ID / ഇക്കാമ)',
+          expiryDate: offsetDays(19),
+          notes: 'KSA Resident ID card & renewal reminder.',
+          fileName: 'iqama-resident-id.svg',
+          mimeType: 'image/svg+xml',
+          dataUrl: makeDocumentPhotoDataUrl('IQAMA ID', 'KSA Resident Identity Card', '#f0fdfa', '#0f766e', '5'),
+          updatedAt: new Date(Date.now() - 86400000 * 4).toISOString(),
+          isSample: true
+        },
+        {
+          id: 'sample-6',
+          title: 'Passport (പാസ്പോർട്ട്)',
+          usage: 'personal',
+          category: 'Passport (Passport / പാസ്പോർട്ട്)',
+          expiryDate: offsetDays(320),
+          notes: 'Passport bio page & travel validity record.',
+          fileName: 'passport-copy.svg',
+          mimeType: 'image/svg+xml',
+          dataUrl: makeDocumentPhotoDataUrl('PASSPORT', 'Travel & Identity Booklet', '#fef2f2', '#b91c1c', '6'),
+          updatedAt: new Date(Date.now() - 86400000 * 3).toISOString(),
+          isSample: true
+        },
+        {
+          id: 'sample-7',
+          title: 'Driving License (ഡ്രൈവിംഗ് ലൈസൻസ്)',
+          usage: 'personal',
+          category: 'Driving License (Driving License / ഡ്രൈവിംഗ് ലൈസൻസ്)',
+          expiryDate: offsetDays(-6),
+          notes: 'Driving license front/back & vehicle class details.',
+          fileName: 'driving-license.svg',
+          mimeType: 'image/svg+xml',
+          dataUrl: makeDocumentPhotoDataUrl('DRIVING LICENSE', 'Personal Motor License', '#ecfeff', '#0e7490', '7'),
+          updatedAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+          isSample: true
+        },
+        {
+          id: 'sample-8',
+          title: 'Emirates ID / UAE Docs (എമിറേറ്റ്സ് ഐഡി)',
+          usage: 'personal',
+          category: 'Emirates ID / UAE Docs (UAE / Emirates ID / എമിറേറ്റ്സ് ഐഡി & യുഎഇ)',
+          expiryDate: offsetDays(95),
+          notes: 'UAE Emirates ID & regional document record.',
+          fileName: 'emirates-id-uae.svg',
+          mimeType: 'image/svg+xml',
+          dataUrl: makeDocumentPhotoDataUrl('EMIRATES ID · UAE', 'UAE Identity & Regional Doc', '#fdf2f8', '#be185d', '8'),
+          updatedAt: new Date(Date.now() - 86400000).toISOString(),
+          isSample: true
+        }
+      ];
+
+      for (const s of samples) {
+        await putItem(s);
+      }
+      state.items = await getAllItems();
+    }
+
+    async function clearSampleItems() {
+      localStorage.setItem(KEYS.SAMPLES_DISMISSED, 'true');
+      for (const item of state.items.filter(i => i.isSample)) {
+        await deleteItemFromDb(item.id);
+      }
+      state.items = await getAllItems();
+      renderList();
+      showToast('Sample items removed');
+    }
+
+    // --- Expiry Logic ---
+    function getExpiryInfo(dateStr) {
+      if (!dateStr) return { kind: 'none', text: 'No expiry' };
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(dateStr + 'T00:00:00');
+      const days = Math.ceil((target - today) / 86400000);
+
+      if (days < 0) {
+        return { kind: 'expired', text: `Expired ${Math.abs(days)}d ago` };
+      }
+      if (days <= 30) {
+        return { kind: 'expiring', text: days === 0 ? 'Expires today' : `Expires in ${days}d` };
+      }
+      return { kind: 'valid', text: `Exp ${dateStr}` };
+    }
+
+    function computeDateFromDays(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    }
+
+    async function quickUpdateExpiry(id, preset) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+
+      if (preset === 'none') {
+        item.expiryDate = null;
+      } else if (preset === 'custom') {
+        openEditModal(id);
+        setTimeout(() => document.getElementById('docExpiry')?.focus(), 60);
+        return;
+      } else {
+        item.expiryDate = computeDateFromDays(Number(preset));
+      }
+
+      item.isSample = false;
+      item.updatedAt = new Date().toISOString();
+      await putItem(item);
+      state.items = await getAllItems();
+      renderList();
+      showToast('Expiry updated');
+    }
+
+    // --- Filters & Square Grid Rendering ---
+    function setUsageFilter(usage) {
+      state.usage = usage;
+      state.category = 'All';
+      document.querySelectorAll('.usage-btn').forEach(btn => {
+        const active = btn.dataset.usage === usage;
+        btn.className = active
+          ? 'usage-btn h-9 px-4 rounded-lg text-xs font-semibold bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-2xs cursor-pointer'
+          : 'usage-btn h-9 px-4 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-400 cursor-pointer';
+      });
+      renderCategories();
+      renderList();
+    }
+
+    function renderCategories() {
+      const box = document.getElementById('categoryPills');
+      const cats = getVisibleCategories();
+      if (!cats.includes(state.category)) {
+        state.category = 'All';
+      }
+      box.innerHTML = cats.map(cat => {
+        const active = state.category === cat;
+        const cls = active
+          ? 'bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 border-gray-900 dark:border-gray-100'
+          : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800';
+        return `<button type="button" onclick="setCategory('${esc(cat)}')" class="h-9 px-3.5 rounded-full text-xs font-medium border shrink-0 transition-colors cursor-pointer ${cls}">${esc(cat)}</button>`;
+      }).join('');
+    }
+
+    function setCategory(cat) {
+      state.category = cat;
+      renderCategories();
+      renderList();
+    }
+
+    function setStatusFilter(status) {
+      state.status = status;
+      document.querySelectorAll('.status-btn').forEach(btn => {
+        const active = btn.dataset.status === status;
+        btn.className = active
+          ? 'status-btn h-9 px-3 rounded-lg text-xs font-medium bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-2xs cursor-pointer'
+          : 'status-btn h-9 px-3 rounded-lg text-xs font-medium text-gray-600 dark:text-gray-400 cursor-pointer';
+      });
+      renderList();
+    }
+
+    function renderSquareVisual(item, indexNumber) {
+      if (item.dataUrl && (item.mimeType?.startsWith('image/') || item.dataUrl.startsWith('data:image/'))) {
+        return `<img src="${item.dataUrl}" alt="${esc(item.title)}" class="w-full h-full object-cover" />`;
+      }
+
+      const isOffice = item.usage === 'office';
+      const accent = isOffice ? '#1d4ed8' : '#0f766e';
+      const extBadge = item.mimeType === 'application/pdf'
+        ? 'PDF FILE'
+        : (item.fileName ? item.fileName.split('.').pop().toUpperCase().slice(0, 6) : 'DOC SHEET');
+
+      return `
+        <div class="w-full h-full p-3.5 flex flex-col justify-between bg-gradient-to-br from-[#FAF9F6] to-gray-100 dark:from-gray-900 dark:to-gray-950">
+          <div class="flex items-center justify-between gap-1 pt-5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold tracking-wide text-white" style="background:${accent}">${esc(extBadge)}</span>
+            <span class="text-[10px] font-semibold text-gray-400 tabular-nums">#${indexNumber}</span>
+          </div>
+          <div class="my-auto py-1">
+            <div class="w-9 h-9 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center mb-2 text-gray-700 dark:text-gray-200">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+              </svg>
+            </div>
+            <p class="text-xs font-semibold text-gray-900 dark:text-gray-100 line-clamp-2 leading-snug">${esc(item.title)}</p>
+          </div>
+          <p class="text-[10px] text-gray-500 dark:text-gray-400 truncate">${esc(item.category)}</p>
+        </div>
+      `;
+    }
+
+    function renderList() {
+      let expiringCount = 0;
+      let expiredCount = 0;
+      let hasSamples = false;
+
+      for (const item of state.items) {
+        if (item.isSample) hasSamples = true;
+        const info = getExpiryInfo(item.expiryDate);
+        if (info.kind === 'expiring') expiringCount++;
+        if (info.kind === 'expired') expiredCount++;
+      }
+
+      document.getElementById('countAll').textContent = state.items.length;
+      document.getElementById('countExpiring').textContent = expiringCount;
+      document.getElementById('countExpired').textContent = expiredCount;
+      document.getElementById('clearSamplesBtn').classList.toggle('hidden', !hasSamples);
+
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+
+      const filtered = state.items
+        .filter(item => {
+          const itemUsage = item.usage || 'personal';
+          if (state.usage !== 'all' && itemUsage !== state.usage) return false;
+          if (state.category !== 'All' && item.category !== state.category) return false;
+          const info = getExpiryInfo(item.expiryDate);
+          if (state.status === 'expiring' && info.kind !== 'expiring') return false;
+          if (state.status === 'expired' && info.kind !== 'expired') return false;
+          if (q) {
+            const haystack = `${item.title} ${item.category} ${itemUsage} ${item.notes || ''} ${item.fileName || ''}`.toLowerCase();
+            if (!haystack.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+
+      const listEl = document.getElementById('docList');
+      const emptyEl = document.getElementById('emptyState');
+
+      if (filtered.length === 0) {
+        listEl.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      listEl.classList.remove('hidden');
+
+      listEl.innerHTML = filtered.map((item, idx) => {
+        const cardNumber = idx + 1;
+        const exp = getExpiryInfo(item.expiryDate);
+        const itemUsage = item.usage || 'personal';
+        const usageLabel = itemUsage === 'office' ? 'Office Use' : 'Personal Use';
+
+        let expiryBadge = `<span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-medium bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">No Expiry</span>`;
+        if (exp.kind === 'expired') {
+          expiryBadge = `<span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300">${esc(exp.text)}</span>`;
+        } else if (exp.kind === 'expiring') {
+          expiryBadge = `<span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">${esc(exp.text)}</span>`;
+        } else if (exp.kind === 'valid') {
+          expiryBadge = `<span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 tabular-nums">${esc(exp.text)}</span>`;
+        }
+
+        return `
+          <article class="bg-white dark:bg-gray-900 border border-gray-200/90 dark:border-gray-800 rounded-2xl overflow-hidden flex flex-col justify-between shadow-2xs">
+            <!-- 1:1 Square Photo / Document Preview -->
+            <div onclick="openPreview('${esc(item.id)}')" class="relative aspect-square w-full bg-gray-100 dark:bg-gray-950 overflow-hidden cursor-pointer">
+              ${renderSquareVisual(item, cardNumber)}
+
+              <!-- Sequential Number (1, 2, 3, 4...) -->
+              <span class="absolute top-2 left-2 w-6 h-6 rounded-full bg-gray-900/85 text-white text-[11px] font-bold flex items-center justify-center tabular-nums">
+                ${cardNumber}
+              </span>
+
+              <!-- Usage Badge -->
+              <span class="absolute top-2 right-2 px-2 py-0.5 rounded-md text-[10px] font-semibold ${itemUsage === 'office' ? 'bg-blue-700 text-white' : 'bg-teal-700 text-white'}">
+                ${usageLabel}
+              </span>
+            </div>
+
+            <!-- Title, Category, Expiry Badge & Quick Expiry Controls -->
+            <div class="p-3 flex-1 flex flex-col justify-between gap-2.5">
+              <div>
+                <h2 onclick="openPreview('${esc(item.id)}')" class="text-xs sm:text-sm font-semibold text-gray-900 dark:text-gray-100 line-clamp-1 cursor-pointer hover:text-teal-700 dark:hover:text-teal-400">
+                  ${esc(item.title)}
+                </h2>
+                <p class="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                  ${esc(item.category)}${item.driveId ? ' · Drive' : ''}
+                </p>
+              </div>
+
+              <!-- Expiry Status & Quick Expiry Options -->
+              <div class="space-y-1.5">
+                <div>${expiryBadge}</div>
+                <select
+                aria-label="Expiry option for ${esc(item.title)}"
+                onchange="quickUpdateExpiry('${esc(item.id)}', this.value)"
+                class="w-full h-8 px-2 rounded-lg bg-[#FAF9F6] dark:bg-gray-950 border border-gray-200 dark:border-gray-800 text-[11px] text-gray-700 dark:text-gray-300 focus:outline-none focus:border-teal-700 cursor-pointer"
+              >
+                <option value="none" ${!item.expiryDate ? 'selected' : ''}>Expiry: None</option>
+                <option value="30">+30 Days</option>
+                <option value="90">+90 Days</option>
+                <option value="180">+6 Months</option>
+                <option value="365">+1 Year</option>
+                <option value="custom" ${item.expiryDate ? 'selected' : ''}>${item.expiryDate ? 'Date: ' + esc(item.expiryDate) : 'Custom Date...'}</option>
+              </select>
+              </div>
+
+              <!-- Card Footer Actions -->
+              <div class="pt-1.5 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-[11px] font-medium">
+                <button type="button" onclick="openPreview('${esc(item.id)}')" class="text-teal-700 dark:text-teal-400 hover:underline cursor-pointer">Open</button>
+                <button type="button" onclick="openEditModal('${esc(item.id)}')" class="text-gray-600 dark:text-gray-300 hover:underline cursor-pointer">Edit</button>
+                <button type="button" onclick="askDelete('${esc(item.id)}')" class="text-red-600 dark:text-red-400 hover:underline cursor-pointer">Delete</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // --- Add / Edit Modal & Dynamic Personal/Office Category Dropdown ---
+    function setFormUsage(usage, selectedCategory = null) {
+      const normalized = usage === 'office' ? 'office' : 'personal';
+      document.getElementById('docUsage').value = normalized;
+
+      const personalBtn = document.getElementById('formUsagePersonal');
+      const officeBtn = document.getElementById('formUsageOffice');
+
+      if (normalized === 'personal') {
+        personalBtn.className = 'h-11 rounded-xl border text-xs sm:text-sm font-semibold transition-colors cursor-pointer bg-teal-700 text-white border-teal-700';
+        officeBtn.className = 'h-11 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-800';
+        document.getElementById('docCategoryLabel').textContent = 'Personal Use Category';
+      } else {
+        officeBtn.className = 'h-11 rounded-xl border text-xs sm:text-sm font-semibold transition-colors cursor-pointer bg-blue-700 text-white border-blue-700';
+        personalBtn.className = 'h-11 rounded-xl border text-xs sm:text-sm font-medium transition-colors cursor-pointer bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-800';
+        document.getElementById('docCategoryLabel').textContent = 'Office Use Category';
+      }
+
+      const select = document.getElementById('docCategory');
+      const options = getCategoriesForUsage(normalized);
+      select.innerHTML = options.map(cat => `<option value="${esc(cat)}">${esc(cat)}</option>`).join('');
+
+      if (selectedCategory && options.includes(selectedCategory)) {
+        select.value = selectedCategory;
+      } else if (state.category !== 'All' && options.includes(state.category)) {
+        select.value = state.category;
+      }
+    }
+
+    function toggleCustomCategoryInput() {
+      const box = document.getElementById('customCategoryBox');
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) {
+        document.getElementById('customCategoryInput').focus();
+      }
+    }
+
+    function saveCustomCategory() {
+      const input = document.getElementById('customCategoryInput');
+      const clean = input.value.trim();
+      if (!clean) return;
+
+      const usage = document.getElementById('docUsage').value === 'office' ? 'office' : 'personal';
+      if (usage === 'office') {
+        if (!state.customOfficeCats.includes(clean) && !OFFICE_CATEGORIES.includes(clean)) {
+          state.customOfficeCats.push(clean);
+          localStorage.setItem(KEYS.CUSTOM_OFFICE_CATS, JSON.stringify(state.customOfficeCats));
+        }
+      } else {
+        if (!state.customPersonalCats.includes(clean) && !PERSONAL_CATEGORIES.includes(clean)) {
+          state.customPersonalCats.push(clean);
+          localStorage.setItem(KEYS.CUSTOM_PERSONAL_CATS, JSON.stringify(state.customPersonalCats));
+        }
+      }
+
+      input.value = '';
+      document.getElementById('customCategoryBox').classList.add('hidden');
+      setFormUsage(usage, clean);
+      renderCategories();
+      showToast(`Added "${clean}"`);
+    }
+
+    function applyFormExpiryPreset(days) {
+      const input = document.getElementById('docExpiry');
+      if (days === 'none') {
+        input.value = '';
+        return;
+      }
+      input.value = computeDateFromDays(Number(days));
+    }
+
+    function openAddModal() {
+      document.getElementById('editId').value = '';
+      document.getElementById('addModalTitle').textContent = 'Add Document';
+      document.getElementById('filePickerBox').classList.remove('hidden');
+      document.getElementById('fileInput').value = '';
+      document.getElementById('fileLabel').textContent = 'Choose photo, scan, PDF, or file';
+      document.getElementById('fileMeta').textContent = 'Displayed in the square card on home';
+      document.getElementById('pickerThumb').innerHTML = `
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+          <circle cx="8.5" cy="8.5" r="1.5"></circle>
+          <polyline points="21 15 16 10 5 21"></polyline>
+        </svg>
+      `;
+      document.getElementById('docTitle').value = '';
+      document.getElementById('docExpiry').value = '';
+      document.getElementById('docNotes').value = '';
+      document.getElementById('customCategoryBox').classList.add('hidden');
+      document.getElementById('customCategoryInput').value = '';
+      state.selectedFile = null;
+
+      const initialUsage = state.usage === 'office' ? 'office' : 'personal';
+      setFormUsage(initialUsage);
+
+      const modal = document.getElementById('addModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openEditModal(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+
+      document.getElementById('editId').value = item.id;
+      document.getElementById('addModalTitle').textContent = 'Edit Document';
+      document.getElementById('filePickerBox').classList.add('hidden');
+      document.getElementById('docTitle').value = item.title;
+      setFormUsage(item.usage || 'personal', item.category);
+      document.getElementById('docExpiry').value = item.expiryDate || '';
+      document.getElementById('docNotes').value = item.notes || '';
+      document.getElementById('customCategoryBox').classList.add('hidden');
+      document.getElementById('customCategoryInput').value = '';
+      state.selectedFile = null;
+
+      const modal = document.getElementById('addModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAddModal() {
+      const modal = document.getElementById('addModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function onFileChange(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      state.selectedFile = file;
+      document.getElementById('fileLabel').textContent = file.name;
+      document.getElementById('fileMeta').textContent = `${(file.size / 1024).toFixed(1)} KB`;
+      const titleInput = document.getElementById('docTitle');
+      if (!titleInput.value.trim()) {
+        titleInput.value = file.name.replace(/\.[^/.]+$/, '');
+      }
+      if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          document.getElementById('pickerThumb').innerHTML = `<img src="${reader.result}" alt="Preview" class="w-full h-full object-cover" />`;
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    async function saveDocument(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editId').value;
+      const title = document.getElementById('docTitle').value.trim();
+      const usage = document.getElementById('docUsage').value === 'office' ? 'office' : 'personal';
+      const category = document.getElementById('docCategory').value;
+      const expiryDate = document.getElementById('docExpiry').value || null;
+      const notes = document.getElementById('docNotes').value.trim();
+
+      if (!title) return;
+
+      if (editId) {
+        const current = state.items.find(i => i.id === editId);
+        if (!current) return;
+        const updated = {
+          ...current,
+          title,
+          usage,
+          category,
+          expiryDate,
+          notes,
+          isSample: false,
+          updatedAt: new Date().toISOString()
+        };
+        await putItem(updated);
+        state.items = await getAllItems();
+        renderList();
+        closeAddModal();
+        showToast('Document updated');
+        return;
+      }
+
+      let dataUrl = null;
+      let mimeType = 'text/plain';
+      let fileName = null;
+      let uploadBlob = null;
+
+      if (state.selectedFile) {
+        mimeType = state.selectedFile.type || 'application/octet-stream';
+        fileName = state.selectedFile.name;
+        dataUrl = await readAsDataUrl(state.selectedFile);
+        uploadBlob = state.selectedFile;
+      } else {
+        uploadBlob = new Blob([notes || title], { type: 'text/plain' });
+        dataUrl = await readAsDataUrl(uploadBlob);
+      }
+
+      const item = {
+        id: 'doc-' + Date.now(),
+        title,
+        usage,
+        category,
+        expiryDate,
+        notes,
+        fileName,
+        mimeType,
+        dataUrl,
+        updatedAt: new Date().toISOString(),
+        driveId: null,
+        isSample: false
+      };
+
+      if (state.accessToken) {
+        try {
+          const uploaded = await uploadToDrive(item, uploadBlob);
+          if (uploaded?.id) item.driveId = uploaded.id;
+        } catch (err) {
+          console.warn('Drive upload skipped:', err);
+        }
+      }
+
+      await putItem(item);
+      state.items = await getAllItems();
+      renderList();
+      closeAddModal();
+      showToast(item.driveId ? 'Saved & synced to Drive' : 'Saved locally');
+    }
+
+    // --- Preview & Download ---
+    function openPreview(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      state.previewItem = item;
+
+      document.getElementById('previewTitle').textContent = item.title;
+      const exp = getExpiryInfo(item.expiryDate);
+      const usageText = (item.usage || 'personal') === 'office' ? 'Office Use' : 'Personal Use';
+      document.getElementById('previewSubtitle').textContent = `${usageText} · ${item.category}${item.expiryDate ? ' · ' + exp.text : ''}`;
+
+      const box = document.getElementById('previewContent');
+      const notesBox = document.getElementById('previewNotesBox');
+
+      if ((item.mimeType?.startsWith('image/') || item.dataUrl?.startsWith('data:image/')) && item.dataUrl) {
+        box.innerHTML = `<img src="${item.dataUrl}" alt="${esc(item.title)}" class="max-h-[65vh] max-w-full rounded-xl object-contain" />`;
+      } else if (item.mimeType === 'application/pdf' && item.dataUrl) {
+        const blobUrl = dataUrlToObjectUrl(item.dataUrl);
+        box.innerHTML = `<iframe src="${blobUrl}" class="w-full h-[65vh] rounded-xl bg-white border border-gray-200 dark:border-gray-800"></iframe>`;
+      } else {
+        box.innerHTML = `<div class="w-full max-w-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-5 text-sm whitespace-pre-wrap leading-relaxed">${esc(item.notes || item.fileName || 'No content attached.')}</div>`;
+      }
+
+      if (item.notes && item.dataUrl && item.mimeType !== 'text/plain') {
+        notesBox.textContent = `Notes: ${item.notes}`;
+        notesBox.classList.remove('hidden');
+      } else {
+        notesBox.classList.add('hidden');
+      }
+
+      const modal = document.getElementById('previewModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePreviewModal() {
+      const modal = document.getElementById('previewModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.previewItem = null;
+    }
+
+    function downloadPreviewItem() {
+      const item = state.previewItem;
+      if (!item) return;
+      const a = document.createElement('a');
+      if (item.dataUrl) {
+        a.href = item.dataUrl;
+        a.download = item.fileName || `${item.title.replace(/\s+/g, '_')}.txt`;
+      } else {
+        const blob = new Blob([item.notes || item.title], { type: 'text/plain' });
+        a.href = URL.createObjectURL(blob);
+        a.download = `${item.title.replace(/\s+/g, '_')}.txt`;
+      }
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    // --- Delete Modal ---
+    function askDelete(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      state.deleteTargetId = id;
+      document.getElementById('deleteLabel').textContent = `"${item.title}" will be removed from local storage.`;
+      const modal = document.getElementById('deleteModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDeleteModal() {
+      state.deleteTargetId = null;
+      const modal = document.getElementById('deleteModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function confirmDelete() {
+      const id = state.deleteTargetId;
+      closeDeleteModal();
+      if (!id) return;
+
+      const item = state.items.find(i => i.id === id);
+      if (state.accessToken && item?.driveId) {
+        try {
+          await fetch(`https://www.googleapis.com/drive/v3/files/${item.driveId}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${state.accessToken}` }
+          });
+        } catch (err) {
+          console.warn('Drive delete skipped:', err);
+        }
+      }
+
+      await deleteItemFromDb(id);
+      state.items = await getAllItems();
+      renderList();
+      showToast('Document deleted');
+    }
+
+    // --- Google Drive API v3 Integration ---
+    function openDriveModal() {
+      const modal = document.getElementById('driveModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDriveModal() {
+      const modal = document.getElementById('driveModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function refreshDriveUi() {
+      const connected = Boolean(state.accessToken);
+      document.getElementById('driveDot').className = connected
+        ? 'w-2 h-2 rounded-full bg-emerald-500'
+        : 'w-2 h-2 rounded-full bg-gray-400';
+      document.getElementById('driveStatusLine').textContent = connected
+        ? 'Google Drive connected'
+        : 'Local vault ready';
+      document.getElementById('syncNowBtn').classList.toggle('hidden', !connected);
+      document.getElementById('disconnectBtn').classList.toggle('hidden', !connected);
+      document.getElementById('connectBtn').textContent = connected ? 'Reconnect' : 'Connect Drive';
+    }
+
+    function connectGoogleDrive() {
+      const clientId = document.getElementById('clientIdInput').value.trim();
+      if (!clientId) {
+        showToast('Enter a Google OAuth Client ID first');
+        return;
+      }
+      if (!window.google?.accounts?.oauth2) {
+        showToast('Google sign-in script is still loading');
+        return;
+      }
+
+      localStorage.setItem(KEYS.CLIENT_ID, clientId);
+      const tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: async (resp) => {
+          if (resp.error) {
+            showToast('Google sign-in failed');
+            return;
+          }
+          state.accessToken = resp.access_token;
+          refreshDriveUi();
+          closeDriveModal();
+          showToast('Connected to Google Drive');
+          await syncDrive();
+        }
+      });
+      tokenClient.requestAccessToken({ prompt: 'consent' });
+    }
+
+    function disconnectGoogleDrive() {
+      if (state.accessToken && window.google?.accounts?.oauth2) {
+        window.google.accounts.oauth2.revoke(state.accessToken, () => {});
+      }
+      state.accessToken = null;
+      refreshDriveUi();
+      showToast('Disconnected from Drive');
+    }
+
+    async function ensureFolder() {
+      if (state.folderId) return state.folderId;
+      const q = encodeURIComponent("name='DocVault' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+        headers: { Authorization: `Bearer ${state.accessToken}` }
+      });
+      const data = await res.json();
+      if (data.files && data.files.length > 0) {
+        state.folderId = data.files[0].id;
+        localStorage.setItem(KEYS.FOLDER_ID, state.folderId);
+        return state.folderId;
+      }
+
+      const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${state.accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: 'DocVault',
+          mimeType: 'application/vnd.google-apps.folder'
+        })
+      });
+      const created = await createRes.json();
+      state.folderId = created.id;
+      localStorage.setItem(KEYS.FOLDER_ID, state.folderId);
+      return state.folderId;
+    }
+
+    async function uploadToDrive(item, blob) {
+      const folderId = await ensureFolder();
+      const meta = {
+        name: item.fileName || item.title,
+        parents: [folderId],
+        description: item.notes || '',
+        appProperties: {
+          title: item.title,
+          usage: item.usage || 'personal',
+          category: item.category,
+          expiryDate: item.expiryDate || ''
+        }
+      };
+
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+      form.append('file', blob);
+
+      const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${state.accessToken}` },
+        body: form
+      });
+      if (!res.ok) throw new Error('Drive upload failed');
+      return await res.json();
+    }
+
+    async function syncDrive() {
+      if (!state.accessToken) return;
+      try {
+        const folderId = await ensureFolder();
+        const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
+        const res = await fetch(
+          `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,mimeType,modifiedTime,description,appProperties)`,
+          { headers: { Authorization: `Bearer ${state.accessToken}` } }
+        );
+        const data = await res.json();
+        const byDriveId = new Map(state.items.filter(i => i.driveId).map(i => [i.driveId, i]));
+
+        for (const f of (data.files || [])) {
+          const props = f.appProperties || {};
+          const existing = byDriveId.get(f.id);
+          await putItem({
+            id: existing?.id || 'drive-' + f.id,
+            title: props.title || f.name.replace(/\.[^/.]+$/, ''),
+            usage: props.usage || existing?.usage || 'personal',
+            category: props.category || existing?.category || 'Other',
+            expiryDate: props.expiryDate || existing?.expiryDate || null,
+            notes: f.description || existing?.notes || '',
+            fileName: f.name,
+            mimeType: f.mimeType,
+            dataUrl: existing?.dataUrl || null,
+            updatedAt: f.modifiedTime || new Date().toISOString(),
+            driveId: f.id,
+            isSample: false
+          });
+        }
+
+        state.items = await getAllItems();
+        renderList();
+        showToast('Drive synced');
+      } catch (err) {
+        console.error(err);
+        showToast('Drive sync failed');
+      }
+    }
+
+    // --- Utilities ---
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function readAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(file);
+      });
+    }
+
+    function dataUrlToObjectUrl(dataUrl) {
+      const [header, base64] = dataUrl.split(',');
+      const mime = header.match(/:(.*?);/)?.[1] || 'application/pdf';
+      const bin = atob(base64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([arr], { type: mime }));
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }, 2400);
+    }
+  </script>
+</body>
+</html>
